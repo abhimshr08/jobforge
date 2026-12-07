@@ -1,10 +1,7 @@
 .venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-.env
 *.db
-*.db-wal
-*.db-shm
-data/*.db
-packets/
+~/.jobforge/
+PAUSE
+secrets/
+.env
+*.log
