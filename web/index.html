@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JobForge — autonomous job applications</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">JF</div>
+      <div>
+        <div class="brand-name">JobForge</div>
+        <div class="brand-sub">local · private · guarded</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" data-view="jobs">Jobs</button>
+      <button class="nav-item" data-view="applications">Applications</button>
+      <button class="nav-item" data-view="profile">Profile</button>
+      <button class="nav-item" data-view="settings">Settings</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="mode-pill" id="mode-pill">loading…</div>
+      <div class="hint">Kill switch: <code>python -m jobforge pause</code></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="view-title">Jobs</h1>
+        <p class="sub" id="view-sub">Discover roles, tailor a fact-locked resume, then apply.</p>
+      </div>
+      <div class="top-actions">
+        <button class="btn ghost" id="refresh-btn">Refresh</button>
+      </div>
+    </header>
+
+    <!-- JOBS -->
+    <section class="view" id="view-jobs">
+      <div class="stats" id="stats"></div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Discover from an ATS board</h2>
+          <span class="muted">Public APIs · no login · low ban risk</span>
+        </div>
+        <div class="discover-form">
+          <select id="discover-source">
+            <option value="greenhouse">Greenhouse</option>
+            <option value="lever">Lever</option>
+            <option value="ashby">Ashby</option>
+            <option value="workable">Workable</option>
+            <option value="smartrecruiters">SmartRecruiters</option>
+          </select>
+          <input id="discover-token" placeholder="board token (e.g. stripe, figma, ramp)" autocomplete="off">
+          <input id="discover-company" placeholder="company name (optional)" autocomplete="off">
+          <button class="btn primary" id="discover-btn">Discover</button>
+        </div>
+        <div class="discover-result" id="discover-result"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Pipeline</h2>
+          <div class="filters">
+            <input id="job-search" placeholder="Filter title or company…" autocomplete="off">
+            <select id="job-status">
+              <option value="">All statuses</option>
+              <option value="new">New</option>
+              <option value="tailored">Tailored</option>
+              <option value="applied">Applied</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table" id="jobs-table">
+            <thead>
+              <tr>
+                <th class="num">Score</th>
+                <th>Role</th>
+                <th>Company</th>
+                <th>Location</th>
+                <th>Status</th>
+                <th class="right">Actions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <div class="empty" id="jobs-empty">No jobs yet. Discover a board above, or run <code>python -m jobforge demo</code>.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- APPLICATIONS -->
+    <section class="view hidden" id="view-applications">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Application log</h2>
+          <span class="muted">Every dry run, block, and submission is recorded.</span>
+        </div>
+        <div class="table-wrap">
+          <table class="table" id="apps-table">
+            <thead>
+              <tr><th>When</th><th>Role</th><th>Company</th><th>Portal</th><th>Status</th><th>Notes</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <div class="empty" id="apps-empty">No applications yet.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROFILE -->
+    <section class="view hidden" id="view-profile">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Master profile · fact ledger</h2>
+          <div class="row-gap">
+            <button class="btn ghost" id="seed-profile-btn">Load sample</button>
+            <button class="btn primary" id="save-profile-btn">Save profile</button>
+          </div>
+        </div>
+        <p class="muted">
+          Every highlight must have a unique <code>id</code>. The tailor can select and reorder
+          these facts but will never invent new ones.
+        </p>
+        <textarea id="profile-json" spellcheck="false"></textarea>
+        <div class="inline-msg" id="profile-msg"></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view hidden" id="view-settings">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Guardrails</h2>
+          <button class="btn primary" id="save-settings-btn">Save settings</button>
+        </div>
+        <div class="settings-grid">
+          <label class="switch-row">
+            <input type="checkbox" id="set-auto-submit">
+            <span>
+              <strong>Auto-submit</strong>
+              <em>Allow live submissions without a per-job click. Still guarded.</em>
+            </span>
+          </label>
+          <label class="switch-row">
+            <input type="checkbox" id="set-require-approval">
+            <span>
+              <strong>Require approval</strong>
+              <em>Live submit needs a human-approved packet.</em>
+            </span>
+          </label>
+          <label class="field">
+            <span>Daily submission cap</span>
+            <input type="number" id="set-daily-cap" min="0" max="100">
+          </label>
+          <label class="field">
+            <span>Minimum match score</span>
+            <input type="number" id="set-min-score" min="0" max="100">
+          </label>
+          <label class="field wide">
+            <span>Allowed domains (comma separated)</span>
+            <input id="set-domains">
+          </label>
+          <label class="field">
+            <span>LLM provider</span>
+            <select id="set-llm-provider">
+              <option value="none">none (deterministic)</option>
+              <option value="ollama">ollama (local)</option>
+              <option value="openai">openai-compatible</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Model</span>
+            <input id="set-llm-model">
+          </label>
+          <label class="field wide">
+            <span>Base URL</span>
+            <input id="set-llm-base" placeholder="http://127.0.0.1:11434">
+          </label>
+        </div>
+        <p class="muted">API keys are read from <code>JOBFORGE_LLM_API_KEY</code> and never stored in the database.</p>
+        <div class="inline-msg" id="settings-msg"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Audit log</h2></div>
+        <div class="table-wrap">
+          <table class="table" id="audit-table">
+            <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Job</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- JOB DRAWER -->
+  <div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+  <aside class="drawer hidden" id="drawer">
+    <div class="drawer-head">
+      <div>
+        <h2 id="drawer-title">Role</h2>
+        <p class="muted" id="drawer-company"></p>
+      </div>
+      <button class="icon-btn" id="drawer-close">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="chip-row" id="drawer-chips"></div>
+      <div class="drawer-actions" id="drawer-actions"></div>
+      <div class="drawer-section" id="drawer-match"></div>
+
+      <div class="tabs" id="packet-tabs">
+        <button class="tab active" data-tab="resume">Resume</button>
+        <button class="tab" data-tab="cover">Cover letter</button>
+        <button class="tab" data-tab="job">Job description</button>
+      </div>
+      <div class="tab-panel" id="tab-resume"><div class="empty">Tailor this job to generate a resume.</div></div>
+      <div class="tab-panel hidden" id="tab-cover"><div class="empty">No cover letter yet.</div></div>
+      <div class="tab-panel hidden" id="tab-job"></div>
+      <div class="drawer-foot" id="drawer-foot"></div>
+    </div>
+  </aside>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

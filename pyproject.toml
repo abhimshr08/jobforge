@@ -1,0 +1,28 @@
+[project]
+name = "jobforge"
+version = "0.1.0"
+description = "Local-first autonomous job application assistant with guardrails"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.29",
+  "python-multipart>=0.0.9",
+  "httpx>=0.27",
+  "cryptography>=42",
+  "jinja2>=3.1",
+  "playwright>=1.44",
+  "pydantic>=2.6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+jobforge = "jobforge.cli:main"
+
+[tool.setuptools]
+packages = ["jobforge", "jobforge.ats"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
