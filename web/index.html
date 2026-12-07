@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JobForge — autonomous job applications</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">JF</div>
+      <div>
+        <div class="brand-name">JobForge</div>
+        <div class="brand-sub">local · private · guarded</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" data-view="jobs">Jobs</button>
+      <button class="nav-item" data-view="applications">Applications</button>
+      <button class="nav-item" data-view="profile">Profile</button>
+      <button class="nav-item" data-view="settings">Settings</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="mode-pill" id="mode-pill">loading…</div>
+      <div class="hint">Kill switch: <code>python -m jobforge pause</code></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="view-title">Jobs</h1>
+        <p class="sub" id="view-sub">Discover roles, tailor a fact-locked resume, then apply.</p>
+      </div>
+      <div class="top-actions">
+        <button class="btn ghost" id="refresh-btn">Refresh</button>
+      </div>
+    </header>
+
+    <!-- JOBS -->
+    <section class="view" id="view-jobs">
+      <div class="stats" id="stats"></div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Discover from an ATS board</h2>
+          <span class="muted">Public APIs · no login · low ban risk</span>
+        </div>
+        <div class="discover-form">
+          <select id="discover-source">
+            <option value="greenhouse">Greenhouse</option>
+            <option value="lever">Lever</option>
+            <option value="ashby">Ashby</option>
+            <option value="workable">Workable</option>
+            <option value="smartrecruiters">SmartRecruiters</option>
+            <option value="personio">Personio (EU)</option>
+            <option value="recruitee">Recruitee (EU)</option>
+            <option value="__custom__">Custom portal (name below)</option>
+          </select>
+          <input id="discover-token" placeholder="board token (e.g. stripe, vandebron, personio)" autocomplete="off">
+          <input id="discover-company" placeholder="company name (optional)" autocomplete="off">
+          <button class="btn primary" id="discover-btn">Discover</button>
+        </div>
+        <div class="discover-form secondary" style="display:none;">
+          <input id="discover-location" placeholder="Location filter (Berlin, Remote)" autocomplete="off">
+          <input id="discover-country" placeholder="Country (DE, NL, GB…)" autocomplete="off">
+          <input id="import-url" placeholder="Paste any job URL to import…" autocomplete="off">
+          <button class="btn ghost" id="import-btn">Import URL</button>
+        </div>
+        <div class="discover-result" id="discover-result"></div>
+      </div>
+EOF
+git add web/index.html && git commit -m "Add dashboard UI index.html" 2>&1
