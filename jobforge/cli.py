@@ -6,7 +6,8 @@ import json
 import sys
 from pathlib import Path
 
-from .config import PAUSE_FILE, public_settings, settings
+from .ats import ADAPTERS, add_portal, load_portals, remove_portal
+from .config import PAUSE_FILE, PORTALS_FILE, public_settings, settings
 from .db import (
     audit,
     get_profile,
@@ -24,6 +25,7 @@ from .pipeline import (
     apply_job,
     auto_run,
     discover_jobs,
+    import_job,
     seed_sample_profile,
     tailor_job,
 )
@@ -67,10 +69,31 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("serve", help="Run the web dashboard")
 
-    p_discover = sub.add_parser("discover", help="Fetch jobs from an ATS public board")
-    p_discover.add_argument("source", choices=["greenhouse", "lever", "ashby", "workable", "smartrecruiters"])
-    p_discover.add_argument("token", help="Board token, e.g. 'stripe' or 'figma'")
+    p_discover = sub.add_parser("discover", help="Fetch jobs from an ATS board or custom portal")
+    p_discover.add_argument(
+        "source",
+        help="greenhouse | lever | ashby | workable | smartrecruiters | personio | recruitee | <custom name>",
+    )
+    p_discover.add_argument("token", nargs="?", help="Board token, e.g. 'stripe', 'vandebron', 'personio'")
     p_discover.add_argument("--company", default=None)
+    p_discover.add_argument("--location", default=None, help="Filter by location text, e.g. 'Berlin,Munich'")
+    p_discover.add_argument("--country", default=None, help="Filter by country name or ISO code, e.g. DE, NL, GB")
+
+    p_import = sub.add_parser("add-url", help="Import a single job from any website URL")
+    p_import.add_argument("url")
+    p_import.add_argument("--company", default=None)
+    p_import.add_argument("--title", default=None)
+    p_import.add_argument("--country", default=None)
+
+    p_portal = sub.add_parser("portal", help="Manage custom JSON/RSS job feeds")
+    p_portal.add_argument("action", choices=["list", "add", "remove", "path"])
+    p_portal.add_argument("name", nargs="?")
+    p_portal.add_argument("--url", default=None)
+    p_portal.add_argument("--kind", default="json", choices=["json", "rss", "atom"])
+    p_portal.add_argument("--company", default=None)
+    p_portal.add_argument("--list-key", default=None)
+    p_portal.add_argument("--country", default=None)
+    p_portal.add_argument("--fields", default=None, help='JSON mapping, e.g. {"title":"name"}')
 
     p_tailor = sub.add_parser("tailor", help="Generate a tailored packet")
     p_tailor.add_argument("job_id", nargs="?")
@@ -87,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     p_auto.add_argument("--live", action="store_true")
 
     p_login = sub.add_parser("login", help="Open a browser to log into a portal once")
-    p_login.add_argument("portal", choices=["greenhouse", "lever", "ashby", "workable", "smartrecruiters"])
+    p_login.add_argument("portal")
     p_login.add_argument("--url", default=None)
 
     p_profile = sub.add_parser("profile", help="Manage the master profile")
@@ -128,8 +151,75 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "discover":
-        result = discover_jobs(args.source, args.token, company=args.company)
+        token = args.token
+        if token is None:
+            if args.source in load_portals():
+                token = args.source
+            else:
+                print(f"discover {args.source} requires a board token", file=sys.stderr)
+                return 1
+        try:
+            result = discover_jobs(
+                args.source,
+                token,
+                company=args.company,
+                location=args.location,
+                country=args.country,
+            )
+        except Exception as exc:
+            print(f"Discovery failed: {exc}", file=sys.stderr)
+            return 1
         print(json.dumps(result, indent=2))
+        return 0
+
+    if args.command == "add-url":
+        try:
+            result = import_job(
+                args.url,
+                company=args.company,
+                title=args.title,
+                country=args.country,
+            )
+        except Exception as exc:
+            print(f"Import failed: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(result, indent=2, default=str))
+        return 0
+
+    if args.command == "portal":
+        if args.action == "path":
+            print(PORTALS_FILE)
+            return 0
+        if args.action == "list":
+            custom = load_portals()
+            print("Built-in:", ", ".join(ADAPTERS))
+            print("Custom:", json.dumps(custom, indent=2) if custom else "(none)")
+            return 0
+        if args.action == "remove":
+            if not args.name:
+                print("portal remove requires NAME", file=sys.stderr)
+                return 1
+            print("Removed." if remove_portal(args.name) else "Not found.")
+            return 0
+        if not args.name or not args.url:
+            print("portal add requires NAME --url URL", file=sys.stderr)
+            return 1
+        config: dict = {"kind": args.kind, "url": args.url}
+        if args.company:
+            config["company"] = args.company
+        if args.list_key:
+            config["list_key"] = args.list_key
+        if args.country:
+            config["country"] = args.country
+        if args.fields:
+            try:
+                config["fields"] = json.loads(args.fields)
+            except json.JSONDecodeError as exc:
+                print(f"--fields must be valid JSON: {exc}", file=sys.stderr)
+                return 1
+        add_portal(args.name, config)
+        print(f"Saved custom portal '{args.name}' to {PORTALS_FILE}")
+        print(f"Try: python -m jobforge discover {args.name} {args.name}")
         return 0
 
     if args.command == "tailor":

@@ -54,10 +54,19 @@
             <option value="ashby">Ashby</option>
             <option value="workable">Workable</option>
             <option value="smartrecruiters">SmartRecruiters</option>
+            <option value="personio">Personio (EU)</option>
+            <option value="recruitee">Recruitee (EU)</option>
+            <option value="__custom__">Custom portal (name below)</option>
           </select>
-          <input id="discover-token" placeholder="board token (e.g. stripe, figma, ramp)" autocomplete="off">
+          <input id="discover-token" placeholder="board token (e.g. stripe, vandebron, personio)" autocomplete="off">
           <input id="discover-company" placeholder="company name (optional)" autocomplete="off">
           <button class="btn primary" id="discover-btn">Discover</button>
+        </div>
+        <div class="discover-form secondary">
+          <input id="discover-location" placeholder="Location filter (Berlin, Remote)" autocomplete="off">
+          <input id="discover-country" placeholder="Country (DE, NL, GB…)" autocomplete="off">
+          <input id="import-url" placeholder="Paste any job URL to import…" autocomplete="off">
+          <button class="btn ghost" id="import-btn">Import URL</button>
         </div>
         <div class="discover-result" id="discover-result"></div>
       </div>

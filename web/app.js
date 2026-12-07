@@ -162,23 +162,33 @@ async function loadApplications() {
 
 /* ------------------------------------------------------------------ discover */
 async function discover() {
-  const source = $("#discover-source").value;
+  let source = $("#discover-source").value;
   const token = $("#discover-token").value.trim();
   const company = $("#discover-company").value.trim();
-  if (!token) return toast("Enter a board token first.", "bad");
+  const location = $("#discover-location").value.trim();
+  const country = $("#discover-country").value.trim();
+  if (source === "__custom__") {
+    if (!token) return toast("Enter your custom portal name.", "bad");
+    source = token;
+  } else if (!token) {
+    return toast("Enter a board token first.", "bad");
+  }
   const btn = $("#discover-btn");
   btn.disabled = true;
   btn.textContent = "Discovering…";
   try {
     const result = await api("/api/discover", {
       method: "POST",
-      body: { source, token, company: company || null },
+      body: { source, token, company: company || null, location: location || null, country: country || null },
     });
     const top = (result.top || []).slice(0, 3)
       .map((j) => `${esc(j.title)} (${Math.round(j.match_score)})`)
       .join(" · ");
+    const filters = [location ? `location “${location}”` : "", country ? `country ${country}` : ""].filter(Boolean);
     $("#discover-result").innerHTML =
-      `Found <strong>${result.found}</strong> jobs from <strong>${esc(source)}/${esc(token)}</strong>` +
+      `Found <strong>${result.found}</strong> matching jobs from <strong>${esc(source)}/${esc(token)}</strong>` +
+      (result.filtered_out ? ` · ${result.filtered_out} filtered out` : "") +
+      (filters.length ? ` · ${filters.join(" · ")}` : "") +
       (result.above_threshold !== null ? ` · <strong>${result.above_threshold}</strong> above threshold` : "") +
       (top ? `<br>Top: ${top}` : "");
     toast(`Discovered ${result.found} jobs.`, "good");
@@ -188,6 +198,30 @@ async function discover() {
   } finally {
     btn.disabled = false;
     btn.textContent = "Discover";
+  }
+}
+
+async function importUrl() {
+  const url = $("#import-url").value.trim();
+  const country = $("#discover-country").value.trim();
+  if (!url.startsWith("http")) return toast("Paste a full job URL (https://…).", "bad");
+  const btn = $("#import-btn");
+  btn.disabled = true;
+  btn.textContent = "Importing…";
+  try {
+    const result = await api("/api/jobs/import", {
+      method: "POST",
+      body: { url, country: country || null },
+    });
+    toast(`Imported: ${result.job.title} — score ${Math.round(result.match_score)}`, "good");
+    $("#import-url").value = "";
+    await refresh();
+    await openJob(result.job.id);
+  } catch (err) {
+    toast(err.message, "bad");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Import URL";
   }
 }
 
@@ -400,6 +434,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#refresh-btn").addEventListener("click", refresh);
   $("#discover-btn").addEventListener("click", discover);
   $("#discover-token").addEventListener("keydown", (e) => { if (e.key === "Enter") discover(); });
+  $("#import-btn").addEventListener("click", importUrl);
+  $("#import-url").addEventListener("keydown", (e) => { if (e.key === "Enter") importUrl(); });
   $("#job-search").addEventListener("input", renderJobs);
   $("#job-status").addEventListener("change", renderJobs);
   $("#drawer-close").addEventListener("click", closeDrawer);

@@ -263,7 +263,18 @@ def _upload_resume(page, path: str | None, cover_path: str | None) -> list[str]:
     return notes
 
 
-def _fill_standard_fields(page, profile: dict, packet: dict, answers: dict) -> list[str]:
+def _lookup_answer(answers: dict, key: str, country: str | None = None) -> str | None:
+    """Country-scoped answers win: `work_authorization@DE` over `work_authorization`."""
+    if country:
+        scoped = answers.get(f"{key}@{str(country).upper()}")
+        if scoped:
+            return scoped
+    return answers.get(key)
+
+
+def _fill_standard_fields(
+    page, profile: dict, packet: dict, answers: dict, country: str | None = None
+) -> list[str]:
     basics = profile.get("basics", {})
     name = (basics.get("name") or "").strip()
     first, _, last = name.partition(" ")
@@ -291,9 +302,9 @@ def _fill_standard_fields(page, profile: dict, packet: dict, answers: dict) -> l
         ("current company", [('css', 'input[name*="company" i]'), ('label', r"current (company|employer)")],
          (profile.get("work") or [{}])[0].get("name")),
         ("authorization", [('css', 'select[name*="authoriz" i]'), ('label', r"authoriz")],
-         answers.get("work_authorization")),
+         _lookup_answer(answers, "work_authorization", country)),
         ("sponsorship", [('css', 'select[name*="sponsor" i]'), ('label', r"sponsor")],
-         answers.get("requires_sponsorship")),
+         _lookup_answer(answers, "requires_sponsorship", country)),
     ]
     for label, candidates, value in fields:
         loc = _first(page, candidates)
@@ -323,7 +334,7 @@ def _location_text(location) -> str:
     return ""
 
 
-def _answer_question(label: str, answers: dict) -> str | None:
+def _answer_question(label: str, answers: dict, country: str | None = None) -> str | None:
     low = label.lower()
     mapping = [
         (("authoriz", "eligible to work", "right to work"), "work_authorization"),
@@ -339,12 +350,14 @@ def _answer_question(label: str, answers: dict) -> str | None:
         (("disability",), "eeo_disability"),
     ]
     for keys, answer_key in mapping:
-        if any(k in low for k in keys) and answer_key in answers:
-            return answers[answer_key]
+        if any(k in low for k in keys):
+            value = _lookup_answer(answers, answer_key, country)
+            if value:
+                return value
     return None
 
 
-def _fill_custom_questions(page, answers: dict) -> list[str]:
+def _fill_custom_questions(page, answers: dict, country: str | None = None) -> list[str]:
     filled: list[str] = []
     try:
         inputs = page.locator("input:not([type=file]):not([type=hidden]), textarea")
@@ -356,7 +369,7 @@ def _fill_custom_questions(page, answers: dict) -> list[str]:
                 if (loc.input_value() or "").strip():
                     continue
                 label = _label_text(page, loc)
-                value = _answer_question(label, answers)
+                value = _answer_question(label, answers, country)
                 if value and _set_value(loc, value):
                     filled.append(f"Q: {label[:60]}")
             except Exception:
@@ -442,6 +455,7 @@ def submit_application(
 ) -> dict:
     answers = answers or {}
     portal = job.get("source", "unknown")
+    country = (job.get("meta") or {}).get("country")
     url = _career_url(job)
     if not url:
         return {"status": "error", "notes": ["No application URL for this job"]}
@@ -479,8 +493,11 @@ def submit_application(
                 str(resume_pdf) if resume_pdf.exists() else None,
                 str(cover_pdf) if cover_pdf.exists() else None,
             )
-            notes += ["Filled " + f for f in _fill_standard_fields(page, profile, packet, answers)]
-            notes += _fill_custom_questions(page, answers)
+            notes += [
+                "Filled " + f
+                for f in _fill_standard_fields(page, profile, packet, answers, country)
+            ]
+            notes += _fill_custom_questions(page, answers, country)
             page.wait_for_timeout(500)
 
             if inspect:

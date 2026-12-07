@@ -25,11 +25,20 @@ def strip_html(text: str | None) -> str:
     return text.strip()
 
 
-def get_json(url: str, timeout: float = 30.0) -> dict | list:
-    with httpx.Client(timeout=timeout, headers={"User-Agent": USER_AGENT}) as client:
+def get_json(url: str, timeout: float = 30.0, headers: dict | None = None) -> dict | list:
+    request_headers = {"User-Agent": USER_AGENT, **(headers or {})}
+    with httpx.Client(timeout=timeout, headers=request_headers, follow_redirects=True) as client:
         resp = client.get(url)
         resp.raise_for_status()
         return resp.json()
+
+
+def get_text(url: str, timeout: float = 30.0, headers: dict | None = None) -> str:
+    request_headers = {"User-Agent": USER_AGENT, **(headers or {})}
+    with httpx.Client(timeout=timeout, headers=request_headers, follow_redirects=True) as client:
+        resp = client.get(url)
+        resp.raise_for_status()
+        return resp.text
 
 
 def location_of(value, default: str = "") -> str:

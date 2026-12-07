@@ -121,6 +121,10 @@ input::placeholder { color: #5c677a; }
 select { cursor: pointer; }
 
 .discover-form { display: grid; grid-template-columns: 150px 1fr 200px 120px; gap: 8px; padding: 14px 16px; }
+.discover-form.secondary {
+  grid-template-columns: 1.1fr 120px 1.6fr 130px;
+  padding-top: 0;
+}
 .discover-result { padding: 0 16px 14px; color: var(--muted); font-size: 12.5px; }
 .discover-result strong { color: var(--ink); }
 

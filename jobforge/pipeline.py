@@ -19,12 +19,16 @@ from .db import (
     save_application,
     save_packet,
     save_profile,
+    set_job_score,
     update_job,
+    upsert_job,
 )
 from .discovery import discover as _discover
 from .executor import ExecutorError, submit_application
 from .guardrails import evaluate
+from .jd import parse_jd
 from .llm import LLM
+from .matcher import match
 from .render import write_packet_files
 from .sample import SAMPLE_PROFILE, SAMPLE_ANSWERS
 from .tailoring import build_packet
@@ -53,7 +57,13 @@ def seed_sample_profile(force: bool = False) -> dict:
     return SAMPLE_PROFILE
 
 
-def discover_jobs(source: str, token: str, company: str | None = None) -> dict:
+def discover_jobs(
+    source: str,
+    token: str,
+    company: str | None = None,
+    location: str | None = None,
+    country: str | None = None,
+) -> dict:
     profile = require_profile()
     cfg = settings()
     result = _discover(
@@ -62,9 +72,36 @@ def discover_jobs(source: str, token: str, company: str | None = None) -> dict:
         company=company,
         profile=profile,
         min_score=cfg.min_match_score,
+        location=location,
+        country=country,
     )
     audit("discover", detail=result)
     return result
+
+
+def import_job(
+    url: str,
+    company: str | None = None,
+    title: str | None = None,
+    country: str | None = None,
+) -> dict:
+    from .import_url import fetch_job
+
+    profile = require_profile()
+    job = fetch_job(url, company=company, title=title, country=country)
+    jid = upsert_job(job)
+    score = 0.0
+    if job.get("description") or job.get("title"):
+        jd = parse_jd(
+            job.get("description", ""),
+            title_hint=job.get("title", ""),
+            company_hint=job.get("company", ""),
+        )
+        score = match(profile, jd).score
+        set_job_score(jid, score, status="new")
+    stored = get_job(jid)
+    audit("import_url", job_id=jid, detail={"url": url, "score": score})
+    return {"job": stored, "match_score": score}
 
 
 def tailor_job(job_id: str, force: bool = False) -> dict:

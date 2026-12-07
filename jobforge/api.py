@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from .ats import ADAPTERS, load_portals
 from .config import PAUSE_FILE, PACKETS_DIR, public_settings, save_settings, settings
 from .db import (
     audit,
@@ -28,6 +29,7 @@ from .pipeline import (
     apply_job,
     approve,
     discover_jobs,
+    import_job,
     seed_sample_profile,
     tailor_job,
 )
@@ -95,12 +97,43 @@ def api_job(job_id: str):
 def api_discover(body: dict):
     source = (body.get("source") or "").strip()
     token = (body.get("token") or "").strip()
-    if not source or not token:
+    if not source:
+        raise HTTPException(400, "source is required")
+    if not token and source in load_portals():
+        token = source
+    if not token:
         raise HTTPException(400, "source and token are required")
     try:
-        return discover_jobs(source, token, company=body.get("company"))
+        return discover_jobs(
+            source,
+            token,
+            company=body.get("company"),
+            location=body.get("location"),
+            country=body.get("country"),
+        )
     except Exception as exc:
         raise HTTPException(502, f"Discovery failed: {exc}") from exc
+
+
+@app.post("/api/jobs/import")
+def api_import_job(body: dict):
+    url = (body.get("url") or "").strip()
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(400, "A valid http(s) job URL is required")
+    try:
+        return import_job(
+            url,
+            company=body.get("company"),
+            title=body.get("title"),
+            country=body.get("country"),
+        )
+    except Exception as exc:
+        raise HTTPException(502, f"Import failed: {exc}") from exc
+
+
+@app.get("/api/portals")
+def api_portals():
+    return {"builtin": list(ADAPTERS), "custom": load_portals()}
 
 
 @app.post("/api/jobs/{job_id}/tailor")

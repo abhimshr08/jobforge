@@ -23,6 +23,7 @@ LOGS_DIR = HOME / "logs"
 KEY_FILE = HOME / "keys" / "master.key"
 DB_PATH = DATA_DIR / "jobforge.db"
 SETTINGS_FILE = HOME / "settings.json"
+PORTALS_FILE = HOME / "portals.json"
 PAUSE_FILE = HOME / "PAUSE"
 
 

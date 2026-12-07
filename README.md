@@ -77,6 +77,9 @@ make browsers         # playwright install chromium
 # 3. Run the dashboard
 .venv/bin/python -m jobforge serve
 # → http://127.0.0.1:8765
+
+# 4. Import a job from any website
+.venv/bin/python -m jobforge add-url "https://example.com/jobs/senior-engineer" --country DE
 ```
 
 Then replace the sample profile with your own in the **Profile** tab (or `profile import`).
@@ -139,6 +142,22 @@ python -m jobforge discover lever netflix
 python -m jobforge discover ashby ramp
 python -m jobforge discover workable <token>
 python -m jobforge discover smartrecruiters <token>
+python -m jobforge discover personio personio --country DE
+python -m jobforge discover recruitee vandebron --country NL
+python -m jobforge discover greenhouse stripe --country US --location "New York,Remote"
+python -m jobforge discover acme acme              # custom portal from portals.json
+python -m jobforge discover personio personio --country DE
+python -m jobforge discover recruitee vandebron --country NL
+python -m jobforge discover greenhouse stripe --country US --location "New York,Remote"
+python -m jobforge discover acme acme              # custom portal from portals.json
+
+python -m jobforge add-url "https://example.com/jobs/senior-engineer" --country DE
+python -m jobforge add-url "https://example.com/jobs/senior-engineer" --country DE
+python -m jobforge portal list
+python -m jobforge portal add acme --url https://acme.example/api/jobs \
+  --kind json --company "Acme" --country DE
+python -m jobforge portal remove acme
+python -m jobforge portal path                      # ~/.jobforge/portals.json
 
 python -m jobforge tailor <job_id>          # one packet
 python -m jobforge tailor --top 5           # top scored jobs
@@ -154,6 +173,15 @@ python -m jobforge answer set salary_expectation "$190,000"
 python -m jobforge answer list
 python -m jobforge status
 python -m jobforge audit
+
+### Smoke test script
+
+There's a local end-to-end smoke test at `scripts/executor_smoke.py`:
+
+```bash
+.venv/bin/python scripts/executor_smoke.py       # dry run only (fills form, captures screenshots)
+.venv/bin/python scripts/executor_smoke.py --live  # dry run then submit to live form
+```
 python -m jobforge pause                    # kill switch ON
 python -m jobforge resume                   # kill switch OFF
 ```
